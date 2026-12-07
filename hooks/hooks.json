@@ -1,0 +1,19 @@
+{
+  "handoff-guard": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/handoff-guard.js",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hooks/handoff-guard.js",
+        "timeout": 5
+      }
+    ]
+  }
+}
