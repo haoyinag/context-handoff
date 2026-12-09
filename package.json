@@ -4,6 +4,14 @@
   "private": true,
   "description": "Vendor-neutral working memory & cross-session / cross-agent / cross-member context handoff skill with optional zero-token lifecycle hooks.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/haoyinag/context-handoff.git"
+  },
+  "homepage": "https://github.com/haoyinag/context-handoff#readme",
+  "bugs": {
+    "url": "https://github.com/haoyinag/context-handoff/issues"
+  },
   "engines": {
     "node": ">=18.0.0"
   },
@@ -13,7 +21,8 @@
     "install:local:dry": "node scripts/install-local.mjs --dry-run",
     "install:proxy": "node scripts/install-local.mjs --proxy",
     "install:dev": "node scripts/install-local.mjs --dev",
-    "install:dual": "node scripts/install-local.mjs --proxy --dev"
+    "install:dual": "node scripts/install-local.mjs --proxy --dev",
+    "uninstall:local": "node scripts/install-local.mjs --uninstall"
   },
   "keywords": [
     "agent-skill",

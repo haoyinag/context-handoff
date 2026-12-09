@@ -1,96 +1,131 @@
 # context-handoff
 
+**English** | [简体中文](./README.zh-CN.md)
+
 > **Vendor-neutral working memory for cross-session, cross-agent, and cross-member context handoff.**  
-> 跨会话、跨 Agent（Antigravity / Claude Code / Codex / Cursor）与跨成员的轻量项目上下文交接技能，采用 **「`HANDOFF.md` 总索引 + `.handoff/<topic>.md` 分话题活文档」** 双层架构，并可选叠加零 Token 消耗的 Antigravity 生命周期巡检 Hook。
+> A lightweight, zero-dependency skill for carrying decisions, constraints, and live working state across AI coding sessions, tools (Antigravity / Claude Code / Codex / Cursor), and teammates — powered by a two-layer Markdown protocol (`HANDOFF.md` + `.handoff/<topic>.md`) and optional zero-token lifecycle hooks.
+
+> **Note**: [SKILL.md](./SKILL.md) and hook notification copy are currently authored in Chinese as the primary canonical source (LLMs across major coding agents understand and follow it directly regardless of prompt language).
 
 ---
 
-## 它解决什么问题（以及它不是什么）
+## What Problem It Solves (and Non-Goals)
 
-| 维度 | `README` / `CLAUDE.md` | Jira / Linear / 飞书项目 | 单厂商内置 Memory | **context-handoff** |
+| Dimension | `README` / `CLAUDE.md` | Jira / Linear / Issues | Vendor Built-in Memory | **context-handoff** |
 | :--- | :--- | :--- | :--- | :--- |
-| **定位** | 长期静态项目规范与架构 | 团队任务排期与流转 | 绑定单一 Agent 的个人偏好 | **临时工作态（WIP）断点续传** |
-| **跨 Agent 互通** | 静态可读 | 需接入 API | 否（厂商隔离） | **是（纯 Markdown，全工具通用）** |
-| **核心内容** | 长期不变的规则 | 需求单与状态 | 零散历史记忆 | **已定决策、避坑边界、当前现场与下一步** |
-| **生命周期** | 长期提交主干 | 长期留存 | 持续累积 | **任务结束即归档清理，不污染主干** |
+| **Role** | Long-lived project rules & architecture | Team backlog & ticket tracking | Single-vendor personal preferences | **Ephemeral WIP checkpoint & resume** |
+| **Cross-Agent** | Static read | Requires API integration | No (vendor lock-in) | **Yes (plain Markdown, universal)** |
+| **Core Content** | Stable conventions | Task assignments & status | Scattered chat history | **Decisions, guardrails, live state & next step** |
+| **Lifecycle** | Committed long-term | Retained long-term | Grows indefinitely | **Archived & cleaned once merged; never pollutes main** |
 
 ---
 
-## 核心特性
+## Key Features
 
-- **按 Topic（而非按 Chat）隔离**：同一需求/Bug 横跨多天、多会话、多 Agent 时，原地合并更新同一个 `.handoff/<type>-<slug>.md`，与会话标题彻底解耦（随时 rename 会话零影响）。
-- **冷热分层防膨胀**：`持久共识` 增量累计（超长自动折叠并提示晋升至正式文档）、`当前现场` 覆写最新、`接力记录` 仅留最近 3–5 条，单话题严控在 1 屏（300–600 字）。
-- **渐进加载与交互确认**：接手时先读极薄 `HANDOFF.md` 索引，按需仅加载目标话题；遇到多话题/漂移/归档决策时，优先调用宿主交互式点击选择工具（如 `ask_question` / `AskUserQuestion`），无工具环境自动降级为编号列表。
-- **企业级安全与仓库卫生**：严格脱敏红线（密钥、凭据、PII、未公开客户名、内网 IP/域名、商业报价与敏感堆栈）；不自动修改业务代码、不执行 Git 提交；推荐本机 `.git/info/exclude` 忽略，跨人/多端通过 PR / Issue / IM 直接粘贴单话题块流转。
-- **可选零 Token 生命周期 Hook（Antigravity）**：通过 [handoff-guard.js](./hooks/handoff-guard.js) 在新开 Chat 时自动提醒活跃话题/分支漂移/超 14 天僵尸话题，并在单会话推进 8 轮（纯讨论 12 轮）未更新交接时给出内联轻提醒（`systemMessage: ""`，零模型 Token 消耗）。
+- **Topic-Scoped (Not Chat-Scoped)**: Multiple sessions or agents working on the same feature/bug merge into the same `.handoff/<type>-<slug>.md` file. Renaming chats or switching tools never breaks continuity.
+- **Hot/Cold Layering Against Bloat**: `Persistent Consensus` accumulates incrementally (with automatic folding & promotion hints when oversized), `Current State` overwrites with the latest snapshot, and `Relay Log` keeps only the latest 3–5 entries. Each topic stays within ~1 screen (300–600 chars).
+- **Progressive Loading & Interactive Confirmation**: Resuming reads only the thin `HANDOFF.md` index first and loads only the target topic on demand. Ambiguities (multiple topics, branch/staleness drift, archive prompts) prefer native interactive pickers (`ask_question` / `AskUserQuestion`) and gracefully fall back to numbered lists.
+- **Security & Repo Hygiene Guardrails**: Strict redaction rules (no API keys, tokens, credentials, PII, internal IPs/domains, or sensitive stacks); never edits business code or runs `git commit/push` automatically; recommends `.git/info/exclude` for local multi-agent sharing and copy-paste blocks for PR/Issue/IM handoffs.
+- **Optional Zero-Token Lifecycle Hook (Antigravity)**: [handoff-guard.js](./hooks/handoff-guard.js) reminds you of active/stale/branch-mismatched topics on `SessionStart`, and nudges you after 8 turns (12 turns for pure chat) without updating handoff on `PreInvocation` — using `systemMessage: ""` with **0 model tokens** consumed.
 
 ---
 
-## 仓库目录结构
+## Repository Structure
 
 ```text
 context-handoff/
-├── SKILL.md                    # 核心 Skill 定义（跨 Agent 通用纯 Markdown）
+├── SKILL.md                       # Canonical Skill definition (cross-agent plain Markdown)
 ├── examples/
-│   └── sample-handoff.md       # 10 秒看懂双层结构的成品示例
+│   └── sample-handoff.md          # Ready-to-read two-layer handoff example
 ├── hooks/
-│   ├── hooks.json              # Antigravity 生命周期 Hook 配置模板
-│   └── handoff-guard.js        # 零依赖 Node.js 巡检脚本（Node >= 18）
+│   ├── hooks.json                 # Antigravity lifecycle hook config template
+│   └── handoff-guard.js           # Zero-dependency Node.js guard script (Node >= 18)
 ├── scripts/
-│   └── install-local.mjs       # 一键同步本仓库到 ~/.gemini/config/（保留其他已有 Hook）
+│   └── install-local.mjs          # Install / uninstall script for Antigravity (~/.gemini/config)
 ├── tests/
-│   └── handoff-guard.test.mjs  # node:test 自动化测试（覆盖 6 组核心与边界场景）
+│   ├── handoff-guard.test.mjs     # node:test suite for lifecycle hooks
+│   └── install-local.test.mjs     # node:test suite for installer & uninstaller
 └── docs/
-    ├── ARCHITECTURE.md         # 完整架构设计与 Mermaid 流程图谱
-    └── ROADMAP.md              # 版本演进路线图（本地 -> 团队 -> 社区开源）
+    ├── ARCHITECTURE.md            # Architecture & Mermaid flow diagrams
+    └── ROADMAP.md                 # Evolution roadmap
 ```
 
 ---
 
-## 快速使用
+## Installation
 
-### 1. 本地安装到 Antigravity（含 Skill + Hook）
+### 1. Antigravity (Skill + Optional Zero-Token Hook)
+
 ```bash
-# 预演安装路径（不写入文件）
+# Preview installation without writing files
 npm run install:local:dry
 
-# 同步到 ~/.gemini/config/（自动合并 hooks.json，不覆盖其他已有 Hook）
+# Install Skill + Hook into ~/.gemini/config/ (merges hooks.json safely, preserves other hooks & local enabled flag)
 npm run install:local
 
-# 如只需安装纯 Skill（不装 Hook）
+# Install Skill only (skip hooks)
 node scripts/install-local.mjs --no-hooks
 
-# 双轨模式（推荐开发者）：/handoff 走 OpenWork 生产薄壳代理 + /handoff-dev 走本地源码调试
-npm run install:dual
-# 后续修改仓库 SKILL.md 后，仅刷新本地调试版：
+# Uninstall Skill + handoff-guard hook (preserves all other hooks)
+npm run uninstall:local
+```
+
+<details>
+<summary>Advanced: Remote Proxy + Local Dev Dual-Track Mode</summary>
+
+If your team hosts a remote MCP capability for production `/handoff` while you develop locally:
+
+```bash
+# Install /handoff (remote proxy) + /handoff-dev (local repo source)
+OPENWORK_HANDOFF_CAPABILITY="<your-capability-id>" npm run install:dual
+# Or pass via CLI flag:
+node scripts/install-local.mjs --proxy --dev --capability "<your-capability-id>"
+
+# Refresh only local /handoff-dev after editing SKILL.md
 npm run install:dev
 ```
 
-### 2. 日常触发口令
-- **交出 / 更新**：`/handoff` 或 `更新交接`
-- **接手恢复**：`/handoff 接手` 或 `/handoff 接手 feat-login`
-- **收尾归档**：`/handoff 归档 feat-login`
+</details>
 
-### 3. 运行自动化测试
+### 2. Claude Code / Cursor / Codex / Other Agents
+
+Because `SKILL.md` is pure Markdown with zero runtime dependencies, copy it into your agent's skills/rules directory:
+
+- **Claude Code**: Copy `SKILL.md` to `~/.claude/skills/handoff/SKILL.md` (or `.claude/skills/handoff/SKILL.md` in a repo).
+- **Cursor**: Copy `SKILL.md` into `.cursor/rules/` (or reference it in your Cursor skills/rules folder).
+- **Codex / Generic Agents**: Copy `SKILL.md` into `~/.agents/skills/handoff/SKILL.md` or load it directly into your skill registry.
+
+---
+
+## Daily Usage
+
+- **Export / Update**: `/handoff` or `更新交接`
+- **Resume**: `/handoff 接手` or `/handoff 接手 feat-login`
+- **Archive**: `/handoff 归档 feat-login`
+
+---
+
+## Host Compatibility Matrix
+
+| Host / Platform | Plain `SKILL.md` | Interactive Picker | Zero-Token Lifecycle Hook |
+| :--- | :---: | :---: | :---: |
+| **Antigravity** | Native | Auto (`ask_question`) | Native (`hooks.json`) |
+| **Claude Code** | Native | Auto (`AskUserQuestion`) | Planned (Claude Hooks adapter) |
+| **Codex / Cursor** | Native | Auto if supported, else numbered list | Not required; pure Skill works standalone |
+
+---
+
+## Testing
+
 ```bash
 npm test
 ```
 
 ---
 
-## 宿主兼容性矩阵
+## Further Reading
 
-| 宿主 / 平台 | 纯 `SKILL.md` | 交互式点击选择 | 零 Token 生命周期 Hook |
-| :--- | :---: | :---: | :---: |
-| **Antigravity** | 原生支持 | 自动调用 `ask_question` | 原生支持（`hooks.json`） |
-| **Claude Code** | 原生支持 | 自动调用 `AskUserQuestion` | 需适配 Claude Hooks 格式（规划中） |
-| **Codex / Cursor / WorkBuddy** | 原生支持 | 宿主支持时自动匹配，否则降级编号列表 | 不依赖 Hook，纯 Skill 完整可用 |
-| **OpenWork** | 原生支持 | 跟随调用端宿主能力 | 纯 Markdown Skill 分发 |
-
----
-
-## 延伸阅读
-
-- **架构与完整 Mermaid 流程图**：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
-- **成品样例（10 秒看懂）**：[examples/sample-handoff.md](./examples/sample-handoff.md)
-- **迭代路线图**：[docs/ROADMAP.md](./docs/ROADMAP.md)
+- **Architecture & Mermaid Diagrams**: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- **Sample Handoff**: [examples/sample-handoff.md](./examples/sample-handoff.md)
+- **Roadmap**: [docs/ROADMAP.md](./docs/ROADMAP.md)
+- **License**: [MIT](./LICENSE)

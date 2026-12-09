@@ -9,9 +9,9 @@ description: |
   - 企业级护栏：严禁写入密钥/隐私，不自动改业务代码、不执行 Git 提交。
 
   快速使用：
-  - 交出：使用 openwork 上的 handoff 更新交接（或 /handoff）
-  - 接手：使用 openwork 上的 handoff 接手上下文（或 /handoff 接手）
-  - 归档：使用 openwork 上的 handoff 归档 <topic>
+  - 交出：/handoff 或「更新交接」
+  - 接手：/handoff 接手 或「接手上下文」
+  - 归档：/handoff 归档 <topic>
 
   触发词：/handoff、交接、上下文交接、更新 HANDOFF、接手上下文、断点续传、切新会话、移交任务、session handoff、context handoff。
 ---
@@ -110,7 +110,7 @@ description: |
 
 ## 五、快速使用示例
 
-- **交出 / 更新**：`使用 openwork 上的 handoff 更新交接`（本地可用 `/handoff`）
-- **跨人移交**：`使用 openwork 上的 handoff 生成跨人交接，标注当前分支和待 QA 验证项`
-- **接手恢复**：`使用 openwork 上的 handoff 接手上下文` 或 `/handoff 接手 feat-login`
-- **收尾归档**：`使用 openwork 上的 handoff 归档 bug-pay-timeout`
+- **交出 / 更新**：`/handoff` 或 `更新交接`
+- **跨人移交**：`/handoff 生成跨人交接，标注当前分支和待 QA 验证项`
+- **接手恢复**：`/handoff 接手` 或 `/handoff 接手 feat-login`
+- **收尾归档**：`/handoff 归档 bug-pay-timeout`
