@@ -59,6 +59,11 @@ npm run install:local
 
 # 如只需安装纯 Skill（不装 Hook）
 node scripts/install-local.mjs --no-hooks
+
+# 双轨模式（推荐开发者）：/handoff 走 OpenWork 生产薄壳代理 + /handoff-dev 走本地源码调试
+npm run install:dual
+# 后续修改仓库 SKILL.md 后，仅刷新本地调试版：
+npm run install:dev
 ```
 
 ### 2. 日常触发口令

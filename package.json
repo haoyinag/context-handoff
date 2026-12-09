@@ -10,7 +10,10 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "install:local": "node scripts/install-local.mjs",
-    "install:local:dry": "node scripts/install-local.mjs --dry-run"
+    "install:local:dry": "node scripts/install-local.mjs --dry-run",
+    "install:proxy": "node scripts/install-local.mjs --proxy",
+    "install:dev": "node scripts/install-local.mjs --dev",
+    "install:dual": "node scripts/install-local.mjs --proxy --dev"
   },
   "keywords": [
     "agent-skill",
