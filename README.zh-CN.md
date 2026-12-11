@@ -97,9 +97,11 @@ npm run install:dev
 
 ## 日常触发口令
 
-- **交出 / 更新**：`/handoff` 或 `更新交接`
-- **接手恢复**：`/handoff 接手` 或 `/handoff 接手 feat-login`
-- **收尾归档**：`/handoff 归档 feat-login`
+- **只读查看活跃列表**：`/handoff ls`（或 `/handoff list`）
+- **交出 / 更新**：`/handoff`（智能默认）、`/handoff save` 或 `/handoff new <topic>`
+- **接手恢复**：`/handoff 接手` 或 `/handoff resume [topic]`
+- **收尾归档**：`/handoff 归档 [topic]` 或 `/handoff archive [topic]`
+- **速查帮助**：`/handoff -h`（或 `/handoff help`）
 
 ---
 

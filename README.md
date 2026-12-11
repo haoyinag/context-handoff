@@ -99,9 +99,11 @@ Because `SKILL.md` is pure Markdown with zero runtime dependencies, copy it into
 
 ## Daily Usage
 
-- **Export / Update**: `/handoff` or `更新交接`
-- **Resume**: `/handoff 接手` or `/handoff 接手 feat-login`
-- **Archive**: `/handoff 归档 feat-login`
+- **List active topics (read-only)**: `/handoff ls` (or `/handoff list`)
+- **Export / Update**: `/handoff` (smart default), `/handoff save`, or `/handoff new <topic>`
+- **Resume**: `/handoff 接手` or `/handoff resume [topic]`
+- **Archive**: `/handoff 归档 [topic]` or `/handoff archive [topic]`
+- **Help**: `/handoff -h` (or `/handoff help`)
 
 ---
 
