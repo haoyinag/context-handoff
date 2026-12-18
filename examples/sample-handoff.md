@@ -1,21 +1,24 @@
-# Handoff 成品示例（10 秒看懂双层结构）
+# Handoff 成品示例（10 秒看懂外部集中双层结构）
 
-## 1. 根目录 `HANDOFF.md`（总索引，极薄）
+默认落盘在 `<HANDOFF_HOME>/<项目目录名称>/`（全平台默认 `~/.handoff/my-app/`，Windows 可通过 `HANDOFF_HOME=D:\work\.handoff` 指向数据盘），天然不污染业务仓库。
+
+## 1. 索引文件 `<HANDOFF_HOME>/my-app/HANDOFF.md`（极薄）
 
 ```markdown
 # Project Handoff Index
 
+> 工作区路径：D:\work\my-app
 > 项目公共约束：所有外部接口必须走统一网关 `apiClient`，禁止在组件层直接 `fetch`；提交前必须通过 `pnpm test:unit`。
 
 | Topic | 类型 | 状态 | 分支 | 更新时间 | 一句话现状 | 详情 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| feat-login | feat | active | `feat/login` | 2026-12-06 18:30 | 方案已定，前端表单完成，待接后端刷新 Token 接口 | `.handoff/feat-login.md` |
-| bug-pay-timeout | bug | active | `fix/pay-timeout` | 2026-12-05 14:20 | 已定位为重试幂等键缺失，待补单测后提 PR | `.handoff/bug-pay-timeout.md` |
+| feat-login | feat | active | `feat/login` | 2026-12-06 18:30 | 方案已定，前端表单完成，待接后端刷新 Token 接口 | `feat-login.md` |
+| bug-pay-timeout | bug | active | `fix/pay-timeout` | 2026-12-05 14:20 | 已定位为重试幂等键缺失，待补单测后提 PR | `bug-pay-timeout.md` |
 ```
 
 ---
 
-## 2. 单话题活文档 `.handoff/feat-login.md`（1 屏内，300–600 字）
+## 2. 单话题活文档 `<HANDOFF_HOME>/my-app/feat-login.md`（1 屏内，300–600 字）
 
 ```markdown
 # feat-login：统一 SSO 登录与静默续期

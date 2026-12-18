@@ -4,16 +4,16 @@
 
 ---
 
-## 1. 双层文档层级与命名规范
+## 1. 外部集中双层目录与命名规范
 
-`context-handoff` **按任务/话题（Topic）而非按会话（Chat）组织**，话题文件名与会话标题彻底解耦（随时重命名会话不影响任何文件或 Hook 状态）：
+`context-handoff` **按任务/话题（Topic）而非按会话（Chat）组织**，默认采用**外部集中存储（Out-of-Tree）**，彻底避免污染任何业务 Git 仓库（仅在用户明确指定时才写回项目根目录）：
 
 ```text
-<项目根目录>/
-├── HANDOFF.md                       # 第一层：全局总索引（极薄，仅列活跃话题 + 项目公共约束）
-└── .handoff/                        # 第二层：单话题活文档目录（按 Topic 隔离）
-    ├── feat-login.md                # 命名：<type>-<slug>.md（需求）
-    ├── bug-pay-timeout.md           # 命名：<type>-<slug>.md（缺陷）
+<HANDOFF_HOME>/                      # 优先读取环境变量 HANDOFF_HOME（如 D:\work\.handoff），全平台默认 ~/.handoff
+└── <项目目录名称>/                   # 同名冲突时校验工作区路径并回退为 <项目目录名称>-<父目录名>
+    ├── HANDOFF.md                   # 第一层：项目总索引（顶部记录工作区路径 + 活跃话题表）
+    ├── feat-login.md                # 第二层：单话题活文档平铺（<type>-<slug>.md）
+    ├── bug-pay-timeout.md           # 缺陷话题
     ├── billing-feat-invoice.md      # Monorepo 场景：<module>-<type>-<slug>.md
     └── archive/                     # 可选：仅当用户明确要求“归档并留档”时创建
         └── feat-old-task.md
@@ -113,7 +113,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Local["单人本机多会话 / 多 Agent\n(Antigravity / Codex / Claude / Cursor)"] --> Exclude["写入 .git/info/exclude\n忽略 HANDOFF.md 与 .handoff/\n(不污染团队 .gitignore)"]
+    Local["单人本机多会话 / 多 Agent\n(Antigravity / Codex / Claude / Cursor)"] --> Central["统一写入 <HANDOFF_HOME>/<项目名>/\n(全平台默认 ~/.handoff，可用 HANDOFF_HOME 覆写)\n天然零污染业务仓库"]
 
     CrossPerson["跨同事移交 / QA 接手"] --> Paste["直接复制 300-600 字单话题 Markdown\n贴入 PR / Issue 评论或 IM"]
     Paste --> ResumePaste["接手方直接粘贴给任意 Agent\n即可无损恢复上下文"]

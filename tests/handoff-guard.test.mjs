@@ -11,11 +11,16 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
 const guardScript = path.join(repoRoot, 'hooks', 'handoff-guard.js');
 
-function runHook(payload) {
-  const out = execFileSync(process.execPath, [guardScript], {
+function runHook(payload, { env = {}, args = [] } = {}) {
+  const out = execFileSync(process.execPath, [guardScript, ...args], {
     cwd: repoRoot,
     input: JSON.stringify(payload),
     encoding: 'utf8',
+    env: {
+      ...process.env,
+      HANDOFF_HOME: path.join(os.tmpdir(), 'handoff-test-isolated-home'),
+      ...env,
+    },
   });
   return JSON.parse(out);
 }
@@ -165,6 +170,136 @@ test('PreInvocation relaxes threshold to turn 12 for pure chat with no HANDOFF.m
     assert.match(r12.injectSteps?.[0]?.systemMessage?.metadata?.user_markdown ?? '', /12 轮/);
   } finally {
     fs.rmSync(tmpWs, { recursive: true, force: true });
+    cleanupState(convId);
+  }
+});
+
+test('SessionStart reads centralized HANDOFF_HOME/<project>/HANDOFF.md without in-repo files', () => {
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'handoff-central-'));
+  const fakeWs = path.join(tmpBase, 'my-service');
+  const fakeHome = path.join(tmpBase, 'central-home');
+  const projHandoffDir = path.join(fakeHome, 'my-service');
+  fs.mkdirSync(fakeWs, { recursive: true });
+  fs.mkdirSync(projHandoffDir, { recursive: true });
+  const convId = makeConvId('central');
+  try {
+    fs.writeFileSync(
+      path.join(projHandoffDir, 'HANDOFF.md'),
+      [
+        '# Project Handoff Index',
+        `> 工作区路径：${fakeWs}`,
+        '| Topic | 类型 | 状态 | 分支 | 更新时间 | 一句话现状 | 详情 |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+        '| feat-central | feat | active | `N/A` | 2026-12-16 | 外部集中存储验证 | `feat-central.md` |',
+      ].join('\n'),
+      'utf8',
+    );
+    const res = runHook(
+      { hookEventName: 'SessionStart', conversationId: convId, workspacePaths: [fakeWs] },
+      { env: { HANDOFF_HOME: fakeHome } },
+    );
+    const md = res.injectSteps?.[0]?.systemMessage?.metadata?.user_markdown ?? '';
+    assert.match(md, /1 个活跃/);
+    assert.match(md, /feat-central/);
+  } finally {
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+    cleanupState(convId);
+  }
+});
+
+test('SessionStart disambiguates same-name projects via workspace path and falls back to <project>-<parent>', () => {
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'handoff-collide-'));
+  const wsA = path.join(tmpBase, 'alpha', 'web');
+  const wsB = path.join(tmpBase, 'beta', 'web');
+  const fakeHome = path.join(tmpBase, 'central-home');
+  const dirPrimary = path.join(fakeHome, 'web');
+  const dirFallback = path.join(fakeHome, 'web-beta');
+  fs.mkdirSync(wsA, { recursive: true });
+  fs.mkdirSync(wsB, { recursive: true });
+  fs.mkdirSync(dirPrimary, { recursive: true });
+  fs.mkdirSync(dirFallback, { recursive: true });
+  const convA = makeConvId('colA');
+  const convB = makeConvId('colB');
+  try {
+    fs.writeFileSync(
+      path.join(dirPrimary, 'HANDOFF.md'),
+      [
+        '# Project Handoff Index',
+        `> 工作区路径：${wsA}`,
+        '| Topic | 类型 | 状态 | 分支 | 更新时间 | 一句话现状 | 详情 |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+        '| feat-alpha-only | feat | active | `N/A` | 2026-12-16 | Alpha 专属话题 | `feat-alpha-only.md` |',
+      ].join('\n'),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(dirFallback, 'HANDOFF.md'),
+      [
+        '# Project Handoff Index',
+        `> 工作区路径：${wsB}`,
+        '| Topic | 类型 | 状态 | 分支 | 更新时间 | 一句话现状 | 详情 |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+        '| feat-beta-only | feat | active | `N/A` | 2026-12-16 | Beta 专属话题 | `feat-beta-only.md` |',
+      ].join('\n'),
+      'utf8',
+    );
+    const resA = runHook(
+      { hookEventName: 'SessionStart', conversationId: convA, workspacePaths: [wsA] },
+      { args: ['--home', fakeHome] },
+    );
+    const resB = runHook(
+      { hookEventName: 'SessionStart', conversationId: convB, workspacePaths: [wsB] },
+      { args: ['--home', fakeHome] },
+    );
+    assert.match(resA.injectSteps?.[0]?.systemMessage?.metadata?.user_markdown ?? '', /feat-alpha-only/);
+    assert.match(resB.injectSteps?.[0]?.systemMessage?.metadata?.user_markdown ?? '', /feat-beta-only/);
+    assert.doesNotMatch(resB.injectSteps?.[0]?.systemMessage?.metadata?.user_markdown ?? '', /feat-alpha-only/);
+  } finally {
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+    cleanupState(convA);
+    cleanupState(convB);
+  }
+});
+
+test('PreInvocation resets turn counter when external HANDOFF_HOME topic file mtime advances', () => {
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'handoff-extmtime-'));
+  const fakeWs = path.join(tmpBase, 'demo-app');
+  const fakeHome = path.join(tmpBase, 'central-home');
+  const projDir = path.join(fakeHome, 'demo-app');
+  fs.mkdirSync(fakeWs, { recursive: true });
+  fs.mkdirSync(projDir, { recursive: true });
+  const convId = makeConvId('extmtime');
+  try {
+    const topicPath = path.join(projDir, 'feat-x.md');
+    fs.writeFileSync(path.join(projDir, 'HANDOFF.md'), '# index\n', 'utf8');
+    fs.writeFileSync(topicPath, '# topic\n', 'utf8');
+    runHook(
+      { hookEventName: 'SessionStart', conversationId: convId, workspacePaths: [fakeWs] },
+      { env: { HANDOFF_HOME: fakeHome } },
+    );
+
+    for (let i = 1; i <= 7; i++) {
+      assert.deepEqual(
+        runHook(
+          { hookEventName: 'PreInvocation', conversationId: convId, workspacePaths: [fakeWs], invocationNum: 1, lastUserInput: `m${i}` },
+          { env: { HANDOFF_HOME: fakeHome } },
+        ),
+        {},
+      );
+    }
+
+    // Touch external topic file before turn 8 -> counter resets, turn 8 stays silent
+    const future = new Date(Date.now() + 5000);
+    fs.utimesSync(topicPath, future, future);
+    assert.deepEqual(
+      runHook(
+        { hookEventName: 'PreInvocation', conversationId: convId, workspacePaths: [fakeWs], invocationNum: 1, lastUserInput: 'm8' },
+        { env: { HANDOFF_HOME: fakeHome } },
+      ),
+      {},
+    );
+  } finally {
+    fs.rmSync(tmpBase, { recursive: true, force: true });
     cleanupState(convId);
   }
 });

@@ -3,7 +3,7 @@
 [English](./README.md) | **简体中文**
 
 > **Vendor-neutral working memory for cross-session, cross-agent, and cross-member context handoff.**  
-> 跨会话、跨 Agent（Antigravity / Claude Code / Codex / Cursor）与跨成员的轻量项目上下文交接技能，采用 **「`HANDOFF.md` 总索引 + `.handoff/<topic>.md` 分话题活文档」** 双层架构，并可选叠加零 Token 消耗的 Antigravity 生命周期巡检 Hook。
+> 跨会话、跨 Agent（Antigravity / Claude Code / Codex / Cursor）与跨成员的轻量项目上下文交接技能，采用 **「外部集中存储 `<HANDOFF_HOME>/<项目名>/` 下的 `HANDOFF.md` 总索引 + `<topic>.md` 分话题活文档」** 双层架构（零仓库污染），并可选叠加零 Token 消耗的 Antigravity 生命周期巡检 Hook。
 
 ---
 
@@ -20,11 +20,12 @@
 
 ## 核心特性
 
-- **按 Topic（而非按 Chat）隔离**：同一需求/Bug 横跨多天、多会话、多 Agent 时，原地合并更新同一个 `.handoff/<type>-<slug>.md`，与会话标题彻底解耦（随时 rename 会话零影响）。
+- **外部集中存储、零仓库污染**：默认将交接文件统一落在 `<HANDOFF_HOME>/<项目目录名称>/`（全平台默认 `~/.handoff`，可通过环境变量 `HANDOFF_HOME` 覆写，例如 Windows 数据盘 `D:\work\.handoff`），彻底免去 `.git/info/exclude` 配置；仅在用户明确要求时写入项目根目录。
+- **按 Topic（而非按 Chat）隔离**：同一需求/Bug 横跨多天、多会话、多 Agent 时，原地合并更新同一个 `<type>-<slug>.md`，与会话标题彻底解耦（随时 rename 会话零影响）。
 - **冷热分层防膨胀**：`持久共识` 增量累计（超长自动折叠并提示晋升至正式文档）、`当前现场` 覆写最新、`接力记录` 仅留最近 3–5 条，单话题严控在 1 屏（300–600 字）。
 - **渐进加载与交互确认**：接手时先读极薄 `HANDOFF.md` 索引，按需仅加载目标话题；遇到多话题/漂移/归档决策时，优先调用宿主交互式点击选择工具（如 `ask_question` / `AskUserQuestion`），无工具环境自动降级为编号列表。
-- **企业级安全与仓库卫生**：严格脱敏红线（密钥、凭据、PII、未公开客户名、内网 IP/域名、商业报价与敏感堆栈）；不自动修改业务代码、不执行 Git 提交；推荐本机 `.git/info/exclude` 忽略，跨人/多端通过 PR / Issue / IM 直接粘贴单话题块流转。
-- **可选零 Token 生命周期 Hook（Antigravity）**：通过 [handoff-guard.js](./hooks/handoff-guard.js) 在新开 Chat 时自动提醒活跃话题/分支漂移/超 14 天僵尸话题，并在单会话推进 8 轮（纯讨论 12 轮）未更新交接时给出内联轻提醒（`systemMessage: ""`，零模型 Token 消耗）。
+- **企业级安全与多端流转**：严格脱敏红线（密钥、凭据、PII、未公开客户名、内网 IP/域名、商业报价与敏感堆栈）；不自动修改业务代码、不执行 Git 提交；跨人/多端通过 PR / Issue / IM 直接粘贴单话题块流转。
+- **可选零 Token 生命周期 Hook（Antigravity）**：通过 [handoff-guard.js](./hooks/handoff-guard.js) 在新开 Chat 时自动提醒活跃话题/分支漂移/超 14 天僵尸话题，并在单会话推进 8 轮（纯讨论 12 轮）未更新交接时给出内联轻提醒（`systemMessage: ""`，零模型 Token 消耗）。支持 `HANDOFF_HOME` 外部集中目录并兼容项目内旧文件。
 
 ---
 

@@ -3,7 +3,7 @@
 **English** | [简体中文](./README.zh-CN.md)
 
 > **Vendor-neutral working memory for cross-session, cross-agent, and cross-member context handoff.**  
-> A lightweight, zero-dependency skill for carrying decisions, constraints, and live working state across AI coding sessions, tools (Antigravity / Claude Code / Codex / Cursor), and teammates — powered by a two-layer Markdown protocol (`HANDOFF.md` + `.handoff/<topic>.md`) and optional zero-token lifecycle hooks.
+> A lightweight, zero-dependency skill for carrying decisions, constraints, and live working state across AI coding sessions, tools (Antigravity / Claude Code / Codex / Cursor), and teammates — powered by an out-of-tree two-layer Markdown protocol (`<HANDOFF_HOME>/<project>/HANDOFF.md` + `<topic>.md`, zero repo pollution) and optional zero-token lifecycle hooks.
 
 > **Note**: [SKILL.md](./SKILL.md) and hook notification copy are currently authored in Chinese as the primary canonical source (LLMs across major coding agents understand and follow it directly regardless of prompt language).
 
@@ -22,11 +22,12 @@
 
 ## Key Features
 
-- **Topic-Scoped (Not Chat-Scoped)**: Multiple sessions or agents working on the same feature/bug merge into the same `.handoff/<type>-<slug>.md` file. Renaming chats or switching tools never breaks continuity.
+- **Out-of-Tree Central Store (Zero Repo Pollution)**: Stores handoff files under `<HANDOFF_HOME>/<project-name>/` by default (`~/.handoff` cross-platform, overridable via `HANDOFF_HOME` env var such as `D:\work\.handoff` on Windows), keeping business repos completely clean unless explicitly asked to write in-repo.
+- **Topic-Scoped (Not Chat-Scoped)**: Multiple sessions or agents working on the same feature/bug merge into the same `<type>-<slug>.md` file. Renaming chats or switching tools never breaks continuity.
 - **Hot/Cold Layering Against Bloat**: `Persistent Consensus` accumulates incrementally (with automatic folding & promotion hints when oversized), `Current State` overwrites with the latest snapshot, and `Relay Log` keeps only the latest 3–5 entries. Each topic stays within ~1 screen (300–600 chars).
 - **Progressive Loading & Interactive Confirmation**: Resuming reads only the thin `HANDOFF.md` index first and loads only the target topic on demand. Ambiguities (multiple topics, branch/staleness drift, archive prompts) prefer native interactive pickers (`ask_question` / `AskUserQuestion`) and gracefully fall back to numbered lists.
-- **Security & Repo Hygiene Guardrails**: Strict redaction rules (no API keys, tokens, credentials, PII, internal IPs/domains, or sensitive stacks); never edits business code or runs `git commit/push` automatically; recommends `.git/info/exclude` for local multi-agent sharing and copy-paste blocks for PR/Issue/IM handoffs.
-- **Optional Zero-Token Lifecycle Hook (Antigravity)**: [handoff-guard.js](./hooks/handoff-guard.js) reminds you of active/stale/branch-mismatched topics on `SessionStart`, and nudges you after 8 turns (12 turns for pure chat) without updating handoff on `PreInvocation` — using `systemMessage: ""` with **0 model tokens** consumed.
+- **Security & Repo Hygiene Guardrails**: Strict redaction rules (no API keys, tokens, credentials, PII, internal IPs/domains, or sensitive stacks); never edits business code or runs `git commit/push` automatically; uses copy-paste blocks for PR/Issue/IM handoffs.
+- **Optional Zero-Token Lifecycle Hook (Antigravity)**: [handoff-guard.js](./hooks/handoff-guard.js) reminds you of active/stale/branch-mismatched topics on `SessionStart`, and nudges you after 8 turns (12 turns for pure chat) without updating handoff on `PreInvocation` — using `systemMessage: ""` with **0 model tokens** consumed. Supports `HANDOFF_HOME` central store with legacy in-repo fallback.
 
 ---
 

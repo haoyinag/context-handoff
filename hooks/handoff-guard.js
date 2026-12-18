@@ -10,6 +10,21 @@ const ACTIVE_TURN_THRESHOLD = 8;
 const IDLE_TURN_THRESHOLD = 12;
 const STATE_DIR = path.join(os.tmpdir(), 'agy-handoff-guard');
 
+function getHandoffHome(argv = process.argv.slice(2)) {
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--home' && argv[i + 1]) {
+      return path.resolve(argv[i + 1]);
+    }
+    if (argv[i].startsWith('--home=')) {
+      const val = argv[i].slice('--home='.length).trim();
+      if (val) return path.resolve(val);
+    }
+  }
+  const envHome = String(process.env.HANDOFF_HOME || '').trim();
+  if (envHome) return path.resolve(envHome);
+  return path.join(os.homedir(), '.handoff');
+}
+
 function readStdinJson() {
   try {
     const raw = fs.readFileSync(0, 'utf8').trim();
@@ -49,6 +64,77 @@ function getWorkspaceRoot(payload) {
   } catch {
     return '';
   }
+}
+
+function normalizePathForCompare(p) {
+  const resolved = path.resolve(String(p || '').trim());
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function isSameWorkspacePath(a, b) {
+  if (!a || !b) return false;
+  try {
+    return normalizePathForCompare(a) === normalizePathForCompare(b);
+  } catch {
+    return false;
+  }
+}
+
+function extractWorkspacePathFromIndex(indexPath) {
+  try {
+    if (!fs.existsSync(indexPath)) return '';
+    const lines = fs.readFileSync(indexPath, 'utf8').split(/\r?\n/).slice(0, 20);
+    for (const line of lines) {
+      const m = line.match(/^>\s*(?:工作区路径|workspace)\s*[:：]\s*(.+)$/i);
+      if (m && m[1]) {
+        return m[1].trim().replace(/^`+|`+$/g, '').trim();
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
+function resolveExternalProjectDir(workspace, handoffHome) {
+  const resolvedWs = path.resolve(workspace);
+  const projectName = path.basename(resolvedWs);
+  const parentName = path.basename(path.dirname(resolvedWs));
+
+  const primaryDir = path.join(handoffHome, projectName);
+  const primaryIndex = path.join(primaryDir, 'HANDOFF.md');
+  const fallbackDir = parentName ? path.join(handoffHome, `${projectName}-${parentName}`) : '';
+  const fallbackIndex = fallbackDir ? path.join(fallbackDir, 'HANDOFF.md') : '';
+
+  if (fs.existsSync(primaryIndex)) {
+    const declared = extractWorkspacePathFromIndex(primaryIndex);
+    if (!declared || isSameWorkspacePath(declared, resolvedWs)) {
+      return { dir: primaryDir, indexPath: primaryIndex };
+    }
+    if (fallbackDir) {
+      return { dir: fallbackDir, indexPath: fallbackIndex };
+    }
+  }
+
+  if (fallbackIndex && fs.existsSync(fallbackIndex)) {
+    const declared = extractWorkspacePathFromIndex(fallbackIndex);
+    if (!declared || isSameWorkspacePath(declared, resolvedWs)) {
+      return { dir: fallbackDir, indexPath: fallbackIndex };
+    }
+  }
+
+  return { dir: primaryDir, indexPath: primaryIndex };
+}
+
+function resolveActiveIndexPath(workspace, handoffHome) {
+  if (!workspace) return '';
+  const ext = resolveExternalProjectDir(workspace, handoffHome);
+  if (fs.existsSync(ext.indexPath)) return ext.indexPath;
+
+  const localIndex = path.join(workspace, 'HANDOFF.md');
+  if (fs.existsSync(localIndex)) return localIndex;
+
+  return '';
 }
 
 function safeStatePath(conversationId) {
@@ -95,20 +181,8 @@ function cleanupOldStateFiles() {
   }
 }
 
-function getLatestHandoffMtime(workspace) {
+function getLatestMarkdownMtimeInDir(dirPath) {
   let latest = 0;
-  if (!workspace) return latest;
-
-  const indexPath = path.join(workspace, 'HANDOFF.md');
-  try {
-    if (fs.existsSync(indexPath)) {
-      latest = Math.max(latest, fs.statSync(indexPath).mtimeMs);
-    }
-  } catch {
-    // ignore
-  }
-
-  const dirPath = path.join(workspace, '.handoff');
   try {
     if (fs.existsSync(dirPath) && fs.statSync(dirPath).isDirectory()) {
       for (const entry of fs.readdirSync(dirPath)) {
@@ -124,6 +198,28 @@ function getLatestHandoffMtime(workspace) {
   } catch {
     // ignore
   }
+  return latest;
+}
+
+function getLatestHandoffMtime(workspace, handoffHome) {
+  let latest = 0;
+  if (!workspace) return latest;
+
+  // 1. External centralized directory (<HANDOFF_HOME>/<project>/HANDOFF.md + *.md)
+  const ext = resolveExternalProjectDir(workspace, handoffHome);
+  latest = Math.max(latest, getLatestMarkdownMtimeInDir(ext.dir));
+
+  // 2. Fallback: in-workspace legacy / explicit files (<workspace>/HANDOFF.md + <workspace>/.handoff/*.md)
+  const localIndex = path.join(workspace, 'HANDOFF.md');
+  try {
+    if (fs.existsSync(localIndex)) {
+      latest = Math.max(latest, fs.statSync(localIndex).mtimeMs);
+    }
+  } catch {
+    // ignore
+  }
+  latest = Math.max(latest, getLatestMarkdownMtimeInDir(path.join(workspace, '.handoff')));
+
   return latest;
 }
 
@@ -169,9 +265,8 @@ function hasGitChanges(workspace) {
   return lines.length > 0;
 }
 
-function parseHandoffIndex(workspace) {
-  const indexPath = path.join(workspace, 'HANDOFF.md');
-  if (!fs.existsSync(indexPath)) return [];
+function parseHandoffIndexFile(indexPath) {
+  if (!indexPath || !fs.existsSync(indexPath)) return [];
 
   let content = '';
   try {
@@ -221,10 +316,10 @@ function getStaleDays(updatedAtStr, nowMs) {
   return diffDays >= 0 ? diffDays : 0;
 }
 
-function handleSessionStart(payload) {
+function handleSessionStart(payload, handoffHome) {
   cleanupOldStateFiles();
   const workspace = getWorkspaceRoot(payload);
-  const latestMtime = getLatestHandoffMtime(workspace);
+  const latestMtime = getLatestHandoffMtime(workspace, handoffHome);
 
   saveState(payload.conversationId, {
     sessionStartMs: Date.now(),
@@ -236,7 +331,10 @@ function handleSessionStart(payload) {
   });
 
   if (!workspace) return {};
-  const topics = parseHandoffIndex(workspace);
+  const indexPath = resolveActiveIndexPath(workspace, handoffHome);
+  if (!indexPath) return {};
+
+  const topics = parseHandoffIndexFile(indexPath);
   if (topics.length === 0) return {};
 
   const currentBranch = getCurrentGitBranch(workspace);
@@ -272,17 +370,17 @@ function handleSessionStart(payload) {
 }
 
 function isHandoffCommand(text) {
-  return /(^|\s)\/handoff\b|handoff|交接|归档/i.test(String(text || ''));
+  return /(^|\s)\/handoff(?:-dev)?\b|handoff|交接|归档/i.test(String(text || ''));
 }
 
-function handlePreInvocation(payload) {
+function handlePreInvocation(payload, handoffHome) {
   const workspace = getWorkspaceRoot(payload);
   if (!workspace) return {};
 
   const convId = payload.conversationId;
   const invocationNum = Number(payload.invocationNum || 0);
   const lastUserInput = String(payload.lastUserInput || '');
-  const currentMtime = getLatestHandoffMtime(workspace);
+  const currentMtime = getLatestHandoffMtime(workspace, handoffHome);
 
   let state = loadState(convId);
   if (!state) {
@@ -347,13 +445,14 @@ function handlePreInvocation(payload) {
 }
 
 function main() {
+  const handoffHome = getHandoffHome();
   const payload = readStdinJson();
   const event = payload.hookEventName || '';
 
   if (event === 'SessionStart') {
-    outputJson(handleSessionStart(payload));
+    outputJson(handleSessionStart(payload, handoffHome));
   } else if (event === 'PreInvocation') {
-    outputJson(handlePreInvocation(payload));
+    outputJson(handlePreInvocation(payload, handoffHome));
   } else {
     outputJson({});
   }
