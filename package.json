@@ -22,6 +22,7 @@
     "install:proxy": "node scripts/install-local.mjs --proxy",
     "install:dev": "node scripts/install-local.mjs --dev",
     "install:dual": "node scripts/install-local.mjs --proxy --dev",
+    "install:dual:all": "node scripts/install-local.mjs --proxy --dev --all-agents",
     "uninstall:local": "node scripts/install-local.mjs --uninstall"
   },
   "keywords": [

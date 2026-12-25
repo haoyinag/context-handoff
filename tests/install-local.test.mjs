@@ -19,6 +19,8 @@ function runInstaller(args, envOverrides = {}) {
   const env = { ...process.env, ...envOverrides };
   delete env.OPENWORK_HANDOFF_CAPABILITY;
   delete env.AGY_CONFIG_DIR;
+  delete env.SHARED_AGENTS_SKILLS_DIR;
+  delete env.CODEX_SKILLS_DIR;
   Object.assign(env, envOverrides);
   return spawnSync(process.execPath, [installScript, ...args], {
     cwd: repoRoot,
@@ -136,5 +138,76 @@ test('uninstall removes handoff skills and handoff-guard hook while keeping othe
     assert.deepEqual(after, { 'keep-me': { enabled: true } });
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('all-agents dual install syncs Antigravity + shared skills, cleans proxy examples, and deduplicates Codex copies', () => {
+  const tmpAgy = makeTempConfigDir();
+  const tmpShared = makeTempConfigDir();
+  const tmpCodex = makeTempConfigDir();
+  try {
+    // Seed stale examples/agents metadata in Antigravity/shared and stale duplicates in Codex
+    fs.mkdirSync(path.join(tmpAgy, 'skills', 'handoff', 'examples'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpAgy, 'skills', 'handoff', 'examples', 'sample-handoff.md'),
+      'stale',
+      'utf8',
+    );
+    fs.mkdirSync(path.join(tmpShared, 'handoff', 'agents'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpShared, 'handoff', 'agents', 'openai.yaml'),
+      'policy:\n  allow_implicit_invocation: false\n',
+      'utf8',
+    );
+    fs.mkdirSync(path.join(tmpCodex, 'handoff'), { recursive: true });
+    fs.writeFileSync(path.join(tmpCodex, 'handoff', 'SKILL.md'), 'old-codex-handoff', 'utf8');
+    fs.mkdirSync(path.join(tmpCodex, 'handoff-dev'), { recursive: true });
+    fs.writeFileSync(path.join(tmpCodex, 'handoff-dev', 'SKILL.md'), 'old-codex-dev', 'utf8');
+    fs.mkdirSync(path.join(tmpCodex, 'other-skill'), { recursive: true });
+    fs.writeFileSync(path.join(tmpCodex, 'other-skill', 'SKILL.md'), 'keep', 'utf8');
+
+    const res = runInstaller([
+      '--proxy',
+      '--dev',
+      '--all-agents',
+      '--capability',
+      'plugin:test:cap_dual',
+      '--target-dir',
+      tmpAgy,
+      '--shared-skills-dir',
+      tmpShared,
+      '--codex-skills-dir',
+      tmpCodex,
+    ]);
+    assert.equal(res.status, 0, res.stderr);
+
+    // Antigravity & shared both have proxy handoff and local handoff-dev
+    for (const root of [path.join(tmpAgy, 'skills'), tmpShared]) {
+      const proxy = fs.readFileSync(path.join(root, 'handoff', 'SKILL.md'), 'utf8');
+      assert.match(proxy, /plugin:test:cap_dual/);
+      assert.match(proxy, /search_capabilities/);
+      assert.match(proxy, /\$handoff/);
+      assert.match(proxy, /handoff-dev/);
+      assert.equal(fs.existsSync(path.join(root, 'handoff', 'examples')), false);
+      assert.equal(fs.existsSync(path.join(root, 'handoff', 'agents')), false);
+
+      const dev = fs.readFileSync(path.join(root, 'handoff-dev', 'SKILL.md'), 'utf8');
+      assert.match(dev, /name:\s*handoff-dev/);
+      assert.match(dev, /\$handoff-dev/);
+      assert.doesNotMatch(dev, /触发词：/);
+    }
+
+    // Antigravity hooks installed
+    assert.equal(fs.existsSync(path.join(tmpAgy, 'hooks', 'handoff-guard.js')), true);
+    assert.equal(fs.existsSync(path.join(tmpAgy, 'hooks.json')), true);
+
+    // Codex duplicates removed, unrelated Codex skill preserved
+    assert.equal(fs.existsSync(path.join(tmpCodex, 'handoff')), false);
+    assert.equal(fs.existsSync(path.join(tmpCodex, 'handoff-dev')), false);
+    assert.equal(fs.existsSync(path.join(tmpCodex, 'other-skill', 'SKILL.md')), true);
+  } finally {
+    fs.rmSync(tmpAgy, { recursive: true, force: true });
+    fs.rmSync(tmpShared, { recursive: true, force: true });
+    fs.rmSync(tmpCodex, { recursive: true, force: true });
   }
 });
